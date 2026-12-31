@@ -28,7 +28,7 @@ Seuls les critères utilisés dans les stories sont listés ici :
 | 4.1.2 | Nom, rôle, valeur | Chaque bouton ou fenêtre a un nom et un rôle compris par un lecteur d'écran |
 | 4.1.3 | Messages d'état | Les messages de chargement ou de résultat sont annoncés sans déplacer le focus |
 
-**Écarts connus dans l'interface actuelle** (à corriger au sprint 6, carte « Corriger le front ») : champs de connexion repérés seulement par un texte d'exemple, boutons « + » et « − » sans nom accessible, fenêtre de recette sans rôle de boîte de dialogue, messages d'erreur affichés par des fenêtres d'alerte, chargement non annoncé.
+** Écarts constatés avant la carte #23: champs de connexion repérés seulement par un texte d'exemple, boutons « + » et « − » sans nom accessible, fenêtre de recette sans rôle de boîte de dialogue, messages d'erreur affichés par des fenêtres d'alerte, chargement non annoncé..
 
 ## 3. User stories
 
@@ -181,7 +181,7 @@ Seuls les critères utilisés dans les stories sont listés ici :
 
 | Story | Statut | Sprint prévu |
 |---|---|---|
-| US1, US2, US3, US4, US7 | Existant | Améliorations d'accessibilité au sprint 6 |
+| US1, US2, US3, US4, US7 | Existant | Améliorations d'accessibilité faites (carte #23) |
 | US5, US6 | Partiel, à faire | Sprint 3 |
 | US8, US9 | À faire | Après le sprint 6 si le temps le permet |
 | US10 | Existant | Réalisé au sprint 1 |
