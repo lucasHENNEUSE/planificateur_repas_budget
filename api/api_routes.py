@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 from data.catalogue_service import scrape_store_catalog as charger_catalogue
 from data.database import client, menus_collection, count_products
-from IA.rag_service import generer_menu_rag
+from IA.rag_service import generer_menu_rag, generer_menu_secours
 from IA.llm_service import obtenir_magasins_depuis_llm, rediger_recette_depuis_llm, CLOUD_AI_MODEL
 from api.auth_service import get_password_hash, verify_password, create_access_token, verify_token
 from monitoring import monitorer_ia_mlflow, enregistrer_alerte_securite
@@ -34,6 +34,7 @@ class MenuRequest(BaseModel):
     budget: float
     adults: int
     children: int
+    nouveau: bool = False   # True : bouton « Générer un nouveau menu »
 
 class RecipeRequest(BaseModel):
     meal_name: str
@@ -140,17 +141,25 @@ def generate_menus(data: MenuRequest, current_user: dict = Depends(verify_token)
 
     # 3. Génération du menu (le cache est géré par generer_menu_rag) avec monitoring MLOps (C11)
     debut_chrono = time.time()
+    secours = False   # devient True si le menu est composé sans Gemini
     try:
-        menus_data, essais = generer_menu_rag(store_name, budget, total_people)
+        menus_data, essais = generer_menu_rag(store_name, budget, total_people, data.nouveau)
         monitorer_ia_mlflow(store_name, float(budget), time.time() - debut_chrono, succes=True,
                             personnes=total_people, modele=CLOUD_AI_MODEL, essais=essais)
     except Exception as erreur:
         monitorer_ia_mlflow(store_name, float(budget), time.time() - debut_chrono, succes=False,
                             personnes=total_people, modele=CLOUD_AI_MODEL, erreur=str(erreur))
         enregistrer_alerte_securite(email_utilisateur, f"Échec de la génération : {erreur}")
-        return {"status": "error", "message": f"Erreur lors de la génération : {erreur}"}
 
-    return {"status": "success", "menus": menus_data}
+        # 4. Gemini a échoué : le menu est composé avec les produits déjà en base
+        try:
+            menus_data = generer_menu_secours(store_name, budget)
+            secours = True
+        except ValueError:
+            # Aucun produit ne respecte le budget : aucun menu possible
+            return {"status": "error", "message": f"Erreur lors de la génération : {erreur}"}
+
+    return {"status": "success", "menus": menus_data, "secours": secours}
 
 @router.post("/get-recipe")
 def get_recipe(data: RecipeRequest, current_user: dict = Depends(verify_token)):

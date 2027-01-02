@@ -2,7 +2,7 @@
 
 ## 1. Contexte
 
-Éco-Frigo est une application web qui aide un foyer à planifier ses repas de la semaine selon un budget. L'utilisateur choisit un magasin dans sa ville, indique la composition de son foyer et son budget par personne. L'application propose des menus pour les 7 jours, avec deux choix par jour, et la recette de chaque plat. Une intelligence artificielle (Gemini) aide à trouver les magasins et à rédiger les recettes.
+Éco-Frigo est une application web qui aide un foyer à planifier ses repas de la semaine selon un budget. L'utilisateur choisit un magasin dans sa ville, indique la composition de son foyer et son budget par personne. L'application propose des menus pour les 7 jours, avec deux choix par jour, et la recette de chaque plat. Une intelligence artificielle (Gemini) aide à trouver les magasins, à composer les menus et à rédiger les recettes.
 
 **Acteurs :**
 - **Utilisateur :** une personne qui prépare les repas de son foyer.
@@ -28,7 +28,7 @@ Seuls les critères utilisés dans les stories sont listés ici :
 | 4.1.2 | Nom, rôle, valeur | Chaque bouton ou fenêtre a un nom et un rôle compris par un lecteur d'écran |
 | 4.1.3 | Messages d'état | Les messages de chargement ou de résultat sont annoncés sans déplacer le focus |
 
-** Écarts constatés avant la carte #23: champs de connexion repérés seulement par un texte d'exemple, boutons « + » et « − » sans nom accessible, fenêtre de recette sans rôle de boîte de dialogue, messages d'erreur affichés par des fenêtres d'alerte, chargement non annoncé..
+**Écarts constatés avant la carte #23 :** champs de connexion repérés seulement par un texte d'exemple, boutons « + » et « − » sans nom accessible, fenêtre de recette sans rôle de boîte de dialogue, messages d'erreur affichés par des fenêtres d'alerte, chargement non annoncé.
 
 ## 3. User stories
 
@@ -67,7 +67,7 @@ Seuls les critères utilisés dans les stories sont listés ici :
 - **En tant qu'**utilisateur connecté, **je veux** chercher les magasins d'une ville, **afin de** choisir l'enseigne où je fais mes courses.
 - **Contexte :** l'application propose des magasins E.Leclerc et Carrefour. L'IA les cherche ; les résultats sont gardés en cache.
 - **Scénario nominal :** je tape « Brest », je clique sur « Chercher », et une liste de magasins avec adresse s'affiche.
-- **Scénarios d'erreur :** ville vide, message d'invitation ; IA indisponible ou quota atteint, des magasins par défaut sont proposés et un message le précise.
+- **Scénarios d'erreur :** ville vide, message d'invitation ; IA indisponible ou quota atteint, E.Leclerc et Carrefour sont proposés par défaut.
 - **Critères de validation :**
   - la route refuse une requête sans jeton valide ;
   - seules les enseignes E.Leclerc et Carrefour sont proposées ;
@@ -78,7 +78,7 @@ Seuls les critères utilisés dans les stories sont listés ici :
   - « Recherche en cours » puis le nombre de résultats sont annoncés (4.1.3).
 
 ### US4 : Indiquer mon foyer et mon budget
-- **Statut :** Existant. **Priorité :** haute.
+- **Statut :** Partiel (l'interface empêche un foyer sans adulte, mais l'API ne contrôle ni le foyer ni le budget). **Priorité :** haute.
 - **En tant qu'**utilisateur, **je veux** indiquer le nombre d'adultes, d'enfants et mon budget par personne, **afin d'** obtenir des menus adaptés.
 - **Scénario nominal :** j'ajuste les compteurs, je saisis un budget (par exemple 4,00 €), et je lance la génération.
 - **Scénarios d'erreur :** budget inférieur à 1 €, ou aucun adulte.
@@ -91,25 +91,26 @@ Seuls les critères utilisés dans les stories sont listés ici :
   - les compteurs s'utilisent au clavier (2.1.1).
 
 ### US5 : Générer les menus de la semaine
-- **Statut :** Partiel (génération à base de règles, voir US6). **Priorité :** haute.
+- **Statut :** Existant. **Priorité :** haute.
 - **En tant qu'**utilisateur connecté, **je veux** obtenir des menus pour les 7 jours, avec deux choix par jour, **afin de** planifier mes repas.
 - **Contexte :** la génération s'appuie sur les produits du magasin choisi. Un menu déjà calculé pour les mêmes paramètres est repris depuis le cache.
 - **Scénario nominal :** je lance la génération, un message de chargement s'affiche, puis un menu par jour avec nom du plat et prix par personne.
-- **Scénarios d'erreur :** service d'IA indisponible ou quota atteint, message clair et possibilité de réessayer ; session expirée, retour à la connexion.
+- **Scénarios d'erreur :** IA indisponible ou quota atteint, un menu de secours s'affiche avec un avertissement ; aucun menu possible, message clair et bouton « Réessayer » ; session expirée, retour à la connexion.
 - **Critères de validation :**
   - 7 jours présents, avec 2 options chacun ;
   - la route refuse une requête sans jeton valide ;
   - chaque appel à l'IA est mesuré (durée, succès) dans le suivi ;
-  - une demande identique est servie depuis le cache.
+    - si l'IA échoue, un menu de secours respecte aussi le budget ;
+  - l'utilisateur est prévenu que les prix ne sont peut-être pas à jour, et ce message est annoncé (4.1.3).
 - **Accessibilité :**
   - le chargement est annoncé (4.1.3) ;
   - chaque jour est un vrai titre (1.3.1) ;
   - les prix ont un contraste suffisant (1.4.3).
 
 ### US6 : Respecter mon budget avec des prix fiables
-- **Statut :** À faire. **Priorité :** haute.
+- **Statut :** Partiel (le budget est respecté, mais les prix sont estimés). **Priorité :** haute.
 - **En tant qu'**utilisateur, **je veux** que chaque plat respecte mon budget avec des prix issus de données connues, **afin de** pouvoir faire confiance aux menus.
-- **Contexte :** aujourd'hui, les prix du catalogue sont estimés (la source des produits n'en fournit pas) et le prix d'un plat est ajusté lorsqu'il sort du budget. Cette fonction sera revue au sprint 3.
+- **Contexte :** les prix des produits sont estimés par le code, car l'application ne récupère pas de prix réels. Le code calcule le prix de chaque plat et refuse ceux qui dépassent le budget. L'interface affiche « prix estimé ».
 - **Scénario nominal :** je demande 4 € par personne et tous les plats affichés coûtent au plus 4 €, avec le prix réellement calculé.
 - **Scénario d'erreur :** aucun plat ne respecte le budget, un message l'indique et propose de l'augmenter.
 - **Critères de validation :**
@@ -124,7 +125,7 @@ Seuls les critères utilisés dans les stories sont listés ici :
 - **Statut :** Existant. **Priorité :** moyenne.
 - **En tant qu'**utilisateur connecté, **je veux** voir les ingrédients et les étapes d'un plat, **afin de** le cuisiner.
 - **Scénario nominal :** je clique sur « Voir la recette », une fenêtre affiche les ingrédients, les étapes et le coût par personne.
-- **Scénarios d'erreur :** IA indisponible, une recette par défaut est proposée avec un message ; session expirée, retour à la connexion.
+- **Scénarios d'erreur :** IA indisponible, un message indique que la recette n'a pas pu être chargée ; session expirée, retour à la connexion.
 - **Critères de validation :**
   - la route refuse une requête sans jeton valide ;
   - une recette déjà générée est servie depuis le cache ;
@@ -167,7 +168,7 @@ Seuls les critères utilisés dans les stories sont listés ici :
 - **Accessibilité :** non applicable (fonction sans interface).
 
 ### US11 : Suivre le fonctionnement et être alerté
-- **Statut :** Partiel (suivi de la durée et du succès, pas d'alerte). **Priorité :** moyenne.
+- **Statut :** Partiel (les menus sont mesurés, avec une alerte après 3 échecs de suite ; les recettes et les magasins ne le sont pas). **Priorité :** moyenne.
 - **En tant qu'**équipe technique, **je veux** suivre la durée et le taux de réussite des générations et être alerté en cas de problème, **afin de** réagir vite.
 - **Critères de validation :**
   - chaque appel à l'IA est enregistré (durée, succès) ;
@@ -177,12 +178,26 @@ Seuls les critères utilisés dans les stories sont listés ici :
   - le tableau de suivi n'utilise pas la couleur seule pour signaler un problème (1.4.1) ;
   - le contraste est suffisant (1.4.3).
 
+### US12 : Changer de menu ou de critères
+- **Statut :** Existant. **Priorité :** moyenne.
+- **En tant qu'**utilisateur connecté, **je veux** demander un autre menu ou modifier mes critères, **afin de** trouver des repas qui me plaisent.
+- **Contexte :** sans cette fonction, une demande identique affiche toujours le menu gardé en cache.
+- **Scénario nominal :** je clique sur « Générer un nouveau menu » et un autre menu s'affiche, ou je clique sur « Modifier mes critères » et je retrouve le formulaire.
+- **Scénario d'erreur :** IA indisponible, un menu de secours s'affiche avec un avertissement.
+- **Critères de validation :**
+  - un nouveau menu est demandé sans reprendre celui du cache ;
+  - le formulaire garde le magasin, le foyer et le budget.
+- **Accessibilité :**
+  - les deux boutons s'utilisent au clavier (2.1.1) ;
+  - le focus va sur le titre de l'écran affiché (2.4.3).
+
 ## 4. Suivi
 
-| Story | Statut | Sprint prévu |
+| Story | Statut | Ce qui reste à faire |
 |---|---|---|
-| US1, US2, US3, US4, US7 | Existant | Améliorations d'accessibilité faites (carte #23) |
-| US5, US6 | Partiel, à faire | Sprint 3 |
-| US8, US9 | À faire | Après le sprint 6 si le temps le permet |
-| US10 | Existant | Réalisé au sprint 1 |
-| US11 | Partiel | Sprint 4 |
+| US1, US2, US3, US7, US10, US12 | Existant | Rien pour cette version |
+| US4 | Partiel | Refuser dans l'API un budget inférieur à 1 € ou un foyer sans adulte |
+| US5 | Existant | Réduire l'attente avant le menu de secours |
+| US6 | Partiel | Trouver une source de prix réels et expliquer quand le budget est trop bas |
+| US8, US9 | À faire | Fonctions prévues pour une prochaine version |
+| US11 | Partiel | Mesurer aussi les recettes et la recherche de magasins |
