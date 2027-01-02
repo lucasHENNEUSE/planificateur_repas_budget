@@ -1,5 +1,5 @@
 """
-evaluation.py : évalue le modèle Gemini sur 3 cas fixes (carte #22, C13).
+evaluation.py : vérifie la qualité des menus de Gemini, sur 3 demandes toujours identiques.
 Pour chaque cas, on demande un menu de la semaine à Gemini, puis le code vérifie
 les produits et les prix (verifier_menu). Le résultat est écrit dans rapport_evaluation.md.
 """
@@ -25,6 +25,7 @@ CATALOGUE = {p["nom"].lower(): p for p in PLATS + ACCOMPAGNEMENTS}
 # Les 3 cas testés : (budget par personne et par plat, nombre de personnes)
 CAS = [(6.0, 2), (8.0, 3), (10.0, 4)]
 
+# lignes : les résultats du rapport ; conformes : le nombre de menus sans erreur
 lignes = []
 conformes = 0
 temps_total = 0
@@ -39,11 +40,13 @@ for budget, personnes in CAS:
         resultat = "conforme" if not problemes else f"{len(problemes)} problème(s)"
     except Exception as erreur:
         resultat = f"erreur : {erreur}"
+    # On note le temps et le résultat de ce cas
     duree = time.time() - debut
     temps_total += duree
     conformes += resultat == "conforme"
     lignes.append(f"| {budget} € | {personnes} | {resultat} | {duree:.1f} s |")
 
+# On écrit le rapport : un tableau, puis le bilan
 rapport = f"""# Rapport d'évaluation du modèle
 
 Modèle : {CLOUD_AI_MODEL}
@@ -56,6 +59,7 @@ Menus conformes du premier coup : {conformes} sur {len(CAS)}
 Temps moyen : {temps_total / len(CAS):.1f} s
 """
 
+# On enregistre le rapport dans un fichier et on l'affiche
 with open("rapport_evaluation.md", "w", encoding="utf-8") as fichier:
     fichier.write(rapport)
 print(rapport)

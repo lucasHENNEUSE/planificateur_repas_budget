@@ -1,70 +1,68 @@
 """
-Service d'ingestion massive Open Food Facts (Big Data).
-Garantit le remplissage de la base MongoDB (même si l'API est capricieuse).
+catalogue_service.py : le chargement des produits.
+Ce fichier cherche des produits sur Open Food Facts, une base alimentaire libre
+et gratuite, puis les enregistre dans MongoDB.
 """
 import requests
-from data.database import save_products, count_products, get_store_products
+from data.database import save_products, count_products
 
-def scrape_store_catalog(store_name: str, catalog_url: str = "") -> list[dict]:
-    # Objectif : Au moins 400 produits pour un RAG performant
-    cible_produits = 400
-    
-    if count_products(store_name) < cible_produits:
-        store_tag = "carrefour" if "carrefour" in store_name.lower() else "leclerc"
-        produits_recuperes = []
-        headers = {"User-Agent": "EcoFrigoApp/1.0 - Projet Etudiant"}
-        
-        # --- PLAN A : Recherche par tag de magasin ---
-        for page in range(1, 4): 
-            url = f"https://world.openfoodfacts.org/cgi/search.pl?action=process&tagtype_0=stores&tag_contains_0=contains&tag_0={store_tag}&json=true&page_size=150&page={page}"
-            try:
-                print(f"--- RECHERCHE OFF ({store_tag.upper()} - PAGE {page}) ---")
-                response = requests.get(url, headers=headers, timeout=8)
-                if response.status_code == 200:
-                    data = response.json()
-                    for item in data.get("products", []):
-                        nom = item.get("product_name_fr") or item.get("product_name")
-                        if nom and len(nom) > 2:
-                            rayon = item.get("categories", "Épicerie").split(",")[0].strip()
-                            # Prix varié pour simuler la réalité
-                            prix_varie = round(1.5 + (len(nom) % 4) * 0.5, 2)
-                            produits_recuperes.append({
-                                "nom": nom.strip(),
-                                "prix": prix_varie, 
-                                "rayon": rayon,
-                                "enseigne": store_name
-                            })
-            except Exception as e:
-                print(f"Erreur API Plan A : {e}")
+# L'adresse de recherche d'Open Food Facts
+URL = "https://world.openfoodfacts.org/cgi/search.pl"
 
-        # --- PLAN B (SÉCURITÉ INFALLIBLE) : Si on a récupéré moins de 50 produits ---
-        # (Cas typique où Open Food Facts n'a pas la donnée ou bugge sur Carrefour)
-        if len(produits_recuperes) < 50:
-            print(f"--- ⚠️ PEU DE RÉSULTATS POUR {store_tag.upper()}. ACTIVATION DU PLAN B (Alimentation large) ---")
-            mots_cles = ["france", "bio", "légumes", "viande"]
-            for mot in mots_cles:
-                url_secours = f"https://world.openfoodfacts.org/cgi/search.pl?search_terms={mot}&search_simple=1&action=process&json=1&page_size=150"
-                try:
-                    resp = requests.get(url_secours, headers=headers, timeout=8)
-                    if resp.status_code == 200:
-                        for item in resp.json().get("products", []):
-                            nom = item.get("product_name_fr") or item.get("product_name")
-                            if nom and len(nom) > 2:
-                                prix_varie = round(1.5 + (len(nom) % 4) * 0.5, 2)
-                                produits_recuperes.append({
-                                    "nom": nom.strip(),
-                                    "prix": prix_varie,
-                                    "rayon": "Général",
-                                    "enseigne": store_name
-                                })
-                except Exception as e:
-                    print(f"Erreur API Plan B : {e}")
+# On se présente à Open Food Facts, comme il le demande
+HEADERS = {"User-Agent": "EcoFrigoApp/1.0 - Projet Etudiant"}
 
-        # --- SAUVEGARDE : C'est ici que MongoDB va ENFIN créer la collection ! ---
-        if produits_recuperes:
-            save_products(store_name, produits_recuperes)
-            print(f"✅ SUCCÈS TOTAL : {len(produits_recuperes)} produits enregistrés pour {store_name} !")
-        else:
-            print("❌ ÉCHEC : Aucun produit trouvé.")
 
-    return get_store_products(store_name)
+def chercher_produits(parametres, store_name):
+    """Fait une recherche sur Open Food Facts et retourne les produits trouvés."""
+    try:
+        reponse = requests.get(f"{URL}?{parametres}", headers=HEADERS, timeout=8)
+        resultats = reponse.json().get("products", [])
+    except Exception as erreur:
+        # Le site ne répond pas : on continue sans ces produits
+        print(f"Erreur Open Food Facts : {erreur}")
+        return []
+
+    produits = []
+    for item in resultats:
+        # On prend le nom français, ou le nom d'origine s'il n'existe pas
+        nom = item.get("product_name_fr") or item.get("product_name")
+        # On ignore les produits sans nom ou avec un nom trop court
+        if nom and len(nom) > 2:
+            produits.append({
+                "nom": nom.strip(),
+                # Prix estimé entre 1,50 € et 3 €, calculé avec la longueur du nom
+                "prix": 1.5 + (len(nom) % 4) * 0.5,
+                # Le rayon est la première catégorie du produit
+                "rayon": (item.get("categories") or "Épicerie").split(",")[0].strip(),
+                "enseigne": store_name
+            })
+    return produits
+
+
+def scrape_store_catalog(store_name):
+    """Remplit la base avec les produits d'un magasin."""
+    # Il y a déjà assez de produits : rien à faire
+    if count_products(store_name) >= 400:
+        return
+
+    enseigne = "carrefour" if "carrefour" in store_name.lower() else "leclerc"
+    produits = []
+
+    # Plan A : on cherche les produits vendus dans cette enseigne (3 pages)
+    for page in (1, 2, 3):
+        produits += chercher_produits(
+            f"action=process&tagtype_0=stores&tag_contains_0=contains&tag_0={enseigne}&json=true&page_size=150&page={page}",
+            store_name
+        )
+
+    # Plan B : s'il y a trop peu de produits, on cherche avec des mots simples
+    if len(produits) < 50:
+        for mot in ("france", "bio", "légumes", "viande"):
+            produits += chercher_produits(
+                f"search_terms={mot}&search_simple=1&action=process&json=1&page_size=150",
+                store_name
+            )
+
+    save_products(store_name, produits)
+    print(f"{len(produits)} produits enregistrés pour {store_name}.")

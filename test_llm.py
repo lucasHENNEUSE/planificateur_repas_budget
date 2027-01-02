@@ -32,3 +32,13 @@ def test_gemini_surcharge_3_essais_puis_message(client_gemini, attente):
     with pytest.raises(RuntimeError, match="surchargé"):
         appeler_gemini_json("test")
     assert client_gemini.models.generate_content.call_count == 3
+
+
+@patch("IA.llm_service.time.sleep")
+@patch("IA.llm_service.gemini_client")
+def test_gemini_surcharge_un_seul_essai_pour_les_menus(client_gemini, attente):
+    # Avec essais_max=1 (menus), Gemini n'est appelé qu'une fois : le secours arrive plus vite
+    client_gemini.models.generate_content.side_effect = Exception("503 UNAVAILABLE")
+    with pytest.raises(RuntimeError, match="surchargé"):
+        appeler_gemini_json("test", essais_max=1)
+    assert client_gemini.models.generate_content.call_count == 1

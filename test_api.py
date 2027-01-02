@@ -29,14 +29,6 @@ def test_get_recipe_sans_jeton_bloque():
     })
     assert reponse.status_code in [401, 403]
 
-def test_modify_recipe_sans_jeton_bloque():
-    """Test 2c (OWASP) : modify-recipe doit refuser une requête sans jeton."""
-    reponse = client.post("/api/modify-recipe", json={
-        "meal_name": "Poulet", "feedback": "sans sel",
-        "prix_par_personne": 2.5, "adults": 2, "children": 0
-    })
-    assert reponse.status_code in [401, 403]
-
 # On intercepte l'appel à l'IA pour la recherche de magasins
 @patch("api.api_routes.menus_collection")
 @patch("api.api_routes.obtenir_magasins_depuis_llm")

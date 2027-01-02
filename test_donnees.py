@@ -45,7 +45,7 @@ BUDGET = 4.0
 def menu_genere(gemini, cache, base):
     # Génère un menu avec un faux Gemini (utilisé par les 3 tests ci-dessous)
     cache.find_one.return_value = None
-    return generer_menu_rag("E.Leclerc", str(BUDGET), 2)[0]   # [0] = le menu (sans le nombre d'essais)
+    return generer_menu_rag("E.Leclerc", BUDGET, 2)[0]   # [0] = le menu (sans le nombre d'essais)
 
 
 def test_menu_sept_jours_deux_plats():
@@ -122,11 +122,10 @@ def fausse_reponse():
     return reponse
 
 
-@patch("data.catalogue_service.get_store_products", return_value=[])
 @patch("data.catalogue_service.save_products")
 @patch("data.catalogue_service.count_products", return_value=0)
 @patch("data.catalogue_service.requests.get", return_value=fausse_reponse())
-def test_catalogue_produits_valides_seulement(web, compte, sauvegarde, lecture):
+def test_catalogue_produits_valides_seulement(web, compte, sauvegarde):
     # Les produits sans nom ou au nom trop court sont ignorés ; les autres ont un prix, un rayon, une enseigne
     scrape_store_catalog("E.Leclerc Brest")
     produits = sauvegarde.call_args.args[1]
@@ -134,30 +133,27 @@ def test_catalogue_produits_valides_seulement(web, compte, sauvegarde, lecture):
     assert all(len(p["nom"]) > 2 for p in produits)
 
 
-@patch("data.catalogue_service.get_store_products", return_value=[])
 @patch("data.catalogue_service.save_products")
 @patch("data.catalogue_service.count_products", return_value=0)
 @patch("data.catalogue_service.requests.get", return_value=fausse_reponse())
-def test_catalogue_prix_dans_la_fourchette(web, compte, sauvegarde, lecture):
+def test_catalogue_prix_dans_la_fourchette(web, compte, sauvegarde):
     # Open Food Facts ne donne pas de prix : le code en attribue un entre 1,50 € et 3,00 €
     scrape_store_catalog("E.Leclerc Brest")
     assert all(1.5 <= p["prix"] <= 3.0 for p in sauvegarde.call_args.args[1])
 
 
-@patch("data.catalogue_service.get_store_products", return_value=[])
 @patch("data.catalogue_service.save_products")
 @patch("data.catalogue_service.count_products", return_value=0)
 @patch("data.catalogue_service.requests.get", return_value=fausse_reponse())
-def test_catalogue_plan_b_si_peu_de_produits(web, compte, sauvegarde, lecture):
+def test_catalogue_plan_b_si_peu_de_produits(web, compte, sauvegarde):
     # Moins de 50 produits trouvés : 3 pages du plan A puis 4 recherches de secours (plan B)
     scrape_store_catalog("E.Leclerc Brest")
     assert web.call_count == 3 + 4
 
 
-@patch("data.catalogue_service.get_store_products", return_value=[])
 @patch("data.catalogue_service.count_products", return_value=400)
 @patch("data.catalogue_service.requests.get")
-def test_catalogue_deja_rempli_aucun_appel(web, compte, lecture):
+def test_catalogue_deja_rempli_aucun_appel(web, compte):
     # Déjà 400 produits en base : on n'appelle pas Open Food Facts
     scrape_store_catalog("E.Leclerc Brest")
     web.assert_not_called()
