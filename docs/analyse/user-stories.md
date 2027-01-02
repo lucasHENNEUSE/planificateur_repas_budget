@@ -78,7 +78,7 @@ Seuls les critères utilisés dans les stories sont listés ici :
   - « Recherche en cours » puis le nombre de résultats sont annoncés (4.1.3).
 
 ### US4 : Indiquer mon foyer et mon budget
-- **Statut :** Partiel (l'interface empêche un foyer sans adulte, mais l'API ne contrôle ni le foyer ni le budget). **Priorité :** haute.
+- **Statut :** Existant. **Priorité :** haute.
 - **En tant qu'**utilisateur, **je veux** indiquer le nombre d'adultes, d'enfants et mon budget par personne, **afin d'** obtenir des menus adaptés.
 - **Scénario nominal :** j'ajuste les compteurs, je saisis un budget (par exemple 4,00 €), et je lance la génération.
 - **Scénarios d'erreur :** budget inférieur à 1 €, ou aucun adulte.
@@ -136,7 +136,7 @@ Seuls les critères utilisés dans les stories sont listés ici :
   - la touche Échap ferme la fenêtre (2.1.1).
 
 ### US8 : Adapter une recette à ma demande
-- **Statut :** À faire (la route existe mais renvoie un texte fixe). **Priorité :** basse.
+- **Statut :** À faire. **Priorité :** basse.
 - **En tant qu'**utilisateur connecté, **je veux** demander une modification de recette (par exemple « sans lactose »), **afin de** l'adapter à mon foyer.
 - **Scénario nominal :** je saisis ma demande, la recette est réécrite et affichée.
 - **Critères de validation :**
@@ -196,8 +196,7 @@ Seuls les critères utilisés dans les stories sont listés ici :
 | Story | Statut | Ce qui reste à faire |
 |---|---|---|
 | US1, US2, US3, US7, US10, US12 | Existant | Rien pour cette version |
-| US4 | Partiel | Refuser dans l'API un budget inférieur à 1 € ou un foyer sans adulte |
-| US5 | Existant | Réduire l'attente avant le menu de secours |
+| US4, US5 | Existant | Rien pour cette version |
 | US6 | Partiel | Trouver une source de prix réels et expliquer quand le budget est trop bas |
 | US8, US9 | À faire | Fonctions prévues pour une prochaine version |
 | US11 | Partiel | Mesurer aussi les recettes et la recherche de magasins |

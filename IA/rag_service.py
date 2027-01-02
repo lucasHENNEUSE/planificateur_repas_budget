@@ -1,14 +1,16 @@
 """
-rag_service.py : génération des menus par RAG (Retrieval-Augmented Generation).
-
-1. RÉCUPÉRER : on choisit dans MongoDB des produits réels du magasin, avec leur prix.
-2. GÉNÉRER   : on donne ces produits à Gemini, qui compose les plats de la semaine.
-3. CONTRÔLER : le code vérifie les produits et recalcule lui-même le prix de chaque plat.
+rag_service.py : la création des menus de la semaine.
+Cette méthode s'appelle le RAG. Elle se fait en 3 étapes :
+1. RÉCUPÉRER : on prend des produits du magasin dans la base.
+2. GÉNÉRER   : Gemini compose des plats avec ces produits.
+3. CONTRÔLER : le code vérifie les produits et calcule les prix.
+Si Gemini ne répond pas, le code compose lui-même un menu de secours.
 """
 import random
 from data.database import menus_collection, get_store_products
 from IA.llm_service import appeler_gemini_json
 
+# Les 7 jours du menu
 JOURS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"]
 
 # Mots qui écartent un produit (desserts, boissons, snacks, condiments...)
@@ -43,36 +45,45 @@ MOTS_ACCOMPAGNEMENTS = [
 ]
 
 
-def recuperer_produits(store_name, budget_max):
-    """
-    Retourne 20 plats principaux et 20 accompagnements du magasin (choisis au hasard).
-    Un plat = 1 plat principal + 1 accompagnement : on ne garde que les produits à moins de
-    la moitié du budget, ce qui garantit que n'importe quelle combinaison respecte le budget.
-    """
+def contient_un_mot(nom, mots):
+    """Dit si le nom du produit contient un des mots de la liste."""
+    return any(mot in nom for mot in mots)
+
+
+def recuperer_produits(store_name, budget):
+    """Choisit au hasard 20 plats principaux et 20 accompagnements du magasin."""
     plats, accompagnements = [], []
+
     for produit in get_store_products(store_name, limit=800):
         nom = produit["nom"].lower()
-        if any(mot in nom for mot in MOTS_EXCLUS) or produit["prix"] > budget_max / 2:
+
+        # Un repas = 2 produits. Si chacun coûte moins de la moitié du budget,
+        # le repas ne peut pas dépasser le budget.
+        if produit["prix"] > budget / 2 or contient_un_mot(nom, MOTS_EXCLUS):
             continue
-        if any(mot in nom for mot in MOTS_PLATS):
+
+        # On range le produit dans la bonne liste
+        if contient_un_mot(nom, MOTS_PLATS):
             plats.append(produit)
-        elif any(mot in nom for mot in MOTS_ACCOMPAGNEMENTS):
+        elif contient_un_mot(nom, MOTS_ACCOMPAGNEMENTS):
             accompagnements.append(produit)
 
     if not plats or not accompagnements:
         raise ValueError("Pas assez de produits à ce prix dans ce magasin : augmentez le budget.")
 
+    # On mélange pour ne pas avoir toujours les mêmes menus
     random.shuffle(plats)
     random.shuffle(accompagnements)
     return plats[:20], accompagnements[:20]
 
 
-def construire_prompt(plats, accompagnements, budget_max, total_people, remarques=""):
+def construire_prompt(plats, accompagnements, budget, total_people, remarques=""):
     """Écrit la consigne donnée à Gemini : les produits disponibles + les règles."""
+    # Une ligne par produit, avec son prix
     liste_plats = "\n".join(f"- {p['nom']} : {p['prix']:.2f} €" for p in plats)
     liste_acc = "\n".join(f"- {p['nom']} : {p['prix']:.2f} €" for p in accompagnements)
     return f"""Tu composes les repas de la semaine pour {total_people} personnes.
-Budget maximum : {budget_max:.2f} € par personne et par plat.
+Budget maximum : {budget:.2f} € par personne et par plat.
 
 PRODUITS DISPONIBLES (nom exact : prix par personne)
 Plats principaux :
@@ -89,24 +100,29 @@ RÈGLES :
 {remarques}"""
 
 
-def verifier_menu(menu_ia, catalogue, budget_max):
+def verifier_menu(menu_ia, catalogue, budget):
     """
-    Contrôle la réponse de l'IA. Retourne (menu, problemes).
-    catalogue : {nom du produit en minuscules : produit}
+    Contrôle le menu composé par Gemini.
+    Retourne le menu avec les prix calculés, et la liste des problèmes trouvés.
     """
     menu, problemes = {}, []
+
     for jour in JOURS:
         menu[jour] = []
         for numero, plat in enumerate(menu_ia[jour], start=1):
+            # On additionne le prix de chaque produit du plat
             prix = 0
             for nom_produit in plat["produits"]:
                 produit = catalogue.get(nom_produit.strip().lower())
-                if produit is None:
-                    problemes.append(f"{jour} : le produit « {nom_produit} » n'est pas dans la liste")
-                else:
+                if produit:
                     prix += produit["prix"]
-            if prix > budget_max:
+                else:
+                    # Gemini a inventé un produit
+                    problemes.append(f"{jour} : le produit « {nom_produit} » n'est pas dans la liste")
+
+            if prix > budget:
                 problemes.append(f"{jour} : le plat « {plat['nom']} » coûte {prix:.2f} €, au-dessus du budget")
+
             menu[jour].append({
                 "option": numero,
                 "nom": plat["nom"],
@@ -118,29 +134,34 @@ def verifier_menu(menu_ia, catalogue, budget_max):
 
 def generer_menu_rag(store_name, budget, total_people, nouveau=False):
     """
-    Retourne (menu de la semaine, nombre d'essais) : 1 = menu juste du premier coup,
-    2 = l'IA a dû corriger, 0 = menu repris du cache. Lève une erreur si l'IA échoue.
-    nouveau=True : l'utilisateur veut un autre menu, donc on ne lit pas le cache.
+    Crée le menu de la semaine avec Gemini.
+    Retourne le menu et le nombre d'essais (0 si le menu était déjà enregistré).
     """
-    budget_max = float(budget)
+    # Le nom sous lequel le menu est enregistré : magasin, budget et nombre de personnes
     cle = f"menu_v2_{store_name.lower().replace(' ', '_')}_b{budget}_p{total_people}"
 
-    # Cache : si ce menu existe déjà, on n'appelle pas l'IA (économie de quota)
-    en_cache = menus_collection.find_one({"type": "menu_cache", "key": cle})
-    if en_cache and not nouveau:
-        return en_cache["menus"], 0
+    # Si ce menu existe déjà, on le reprend, sauf si l'utilisateur en veut un nouveau
+    if not nouveau:
+        en_cache = menus_collection.find_one({"type": "menu_cache", "key": cle})
+        if en_cache:
+            return en_cache["menus"], 0
 
-    plats, accompagnements = recuperer_produits(store_name, budget_max)
+    # 1. RÉCUPÉRER les produits, et les ranger par nom pour les retrouver facilement
+    plats, accompagnements = recuperer_produits(store_name, budget)
     catalogue = {p["nom"].strip().lower(): p for p in plats + accompagnements}
 
-    # 2 essais au maximum : si le contrôle trouve des erreurs, on les renvoie à l'IA
+    # Gemini a droit à 2 essais : le deuxième sert à corriger ses erreurs
     remarques = ""
     for essai in (1, 2):
-        reponse = appeler_gemini_json(construire_prompt(plats, accompagnements, budget_max, total_people, remarques))
+        # 2. GÉNÉRER : si Gemini est surchargé, on n'insiste pas (essais_max=1),
+        # car le menu de secours prend le relais
+        prompt = construire_prompt(plats, accompagnements, budget, total_people, remarques)
+        reponse = appeler_gemini_json(prompt, essais_max=1)
         if not reponse:
-            raise RuntimeError("Gemini n'a pas répondu (clé invalide, quota atteint ou service indisponible : voir le terminal).")
+            raise RuntimeError("Gemini n'a pas répondu.")
 
-        menu, problemes = verifier_menu(reponse, catalogue, budget_max)
+        # 3. CONTRÔLER : s'il n'y a pas de problème, on enregistre le menu
+        menu, problemes = verifier_menu(reponse, catalogue, budget)
         if not problemes:
             menus_collection.update_one(
                 {"type": "menu_cache", "key": cle},
@@ -148,25 +169,23 @@ def generer_menu_rag(store_name, budget, total_people, nouveau=False):
                 upsert=True
             )
             return menu, essai
+
+        # Sinon, on dit à Gemini ce qu'il doit corriger
         remarques = "Ta réponse précédente contenait des erreurs, corrige-les :\n- " + "\n- ".join(problemes)
 
     raise ValueError("Menu refusé après correction : " + " ; ".join(problemes[:3]))
 
 
 def generer_menu_secours(store_name, budget):
-    """
-    Compose le menu de la semaine sans Gemini, avec les produits déjà en base.
-    Un plat = 1 plat principal + 1 accompagnement. Retourne {jour: [plat 1, plat 2]}.
-    """
-    # Les produits sont déjà filtrés sur le budget et mélangés au hasard
-    plats, accompagnements = recuperer_produits(store_name, float(budget))
+    """Compose le menu de la semaine sans Gemini, avec les produits de la base."""
+    plats, accompagnements = recuperer_produits(store_name, budget)
 
     menu = {}
     numero = 0
     for jour in JOURS:
         menu[jour] = []
         for option in (1, 2):
-            # Le modulo (%) fait revenir au début de la liste s'il y a moins de 14 produits
+            # Le signe % fait revenir au début de la liste quand on arrive à la fin
             plat = plats[numero % len(plats)]
             accompagnement = accompagnements[numero % len(accompagnements)]
             menu[jour].append({

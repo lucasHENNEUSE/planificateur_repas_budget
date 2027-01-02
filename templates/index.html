@@ -1,4 +1,9 @@
 <!DOCTYPE html>
+<!--
+  index.html : la page web d'Éco-Frigo.
+  Elle contient tous les écrans : connexion, critères, menus et recette.
+  Trois parties : le style (couleurs et tailles), les écrans, puis le code qui les fait fonctionner.
+-->
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
@@ -92,10 +97,12 @@
     <div class="bg-shape shape1"></div>
     <div class="bg-shape shape2"></div>
 
+    <!-- Contenu principal : repère utilisé par les lecteurs d'écran -->
+    <main>
     <div class="container" id="main-container">
         <div class="header">
             <h1 id="titre-appli" tabindex="-1">Éco-Frigo</h1>
-                        <p>Le planificateur intelligent de vos repas.</p>
+            <p>Le planificateur intelligent de vos repas.</p>
             <p id="mention-ia">Les menus et les recettes sont générés par une intelligence artificielle (Gemini) : vérifiez-les avant de cuisiner.</p>
         </div>
 
@@ -204,6 +211,7 @@
                 <p id="liste-info" class="list-info">Fonction bientôt disponible.</p>
             </div>
         </div>
+    </div>
     </main>
 
     <!-- 4. FENÊTRE DE RECETTE -->
@@ -227,30 +235,29 @@
     </div>
 
     <script>
-        let currentMenusData = {};
+        let currentMenusData = {}; // les menus affichés
         let boutonOrigine = null; // bouton « Voir la recette » qui a ouvert la fenêtre (pour lui rendre le focus)
 
-        // Petite fonction utile : après un changement d'écran, on place le focus sur le titre du nouvel écran
-        function donnerLeFocus(id) {
-            const element = document.getElementById(id);
-            if (element) element.focus();
-        }
+        // Affiche ou cache un élément de la page
+        function montrer(id) { document.getElementById(id).classList.remove('hidden'); }
+        function cacher(id) { document.getElementById(id).classList.add('hidden'); }
+
+        // Après un changement d'écran, on se place sur son titre (utile au clavier et aux lecteurs d'écran)
+        function donnerLeFocus(id) { document.getElementById(id).focus(); }
 
         // -----------------------------------------
-        // GESTION DE LA SÉCURITÉ (Le Frontend)
+        // CONNEXION
         // -----------------------------------------
 
-        // Au chargement de la page, on vérifie si l'utilisateur a déjà son "badge" (Jeton JWT)
+        // À l'ouverture de la page : si l'utilisateur a déjà son jeton (son badge), on passe la connexion
         window.onload = function() {
-            const token = localStorage.getItem("ecofrigo_token");
-            if (token) {
-                // S'il a le jeton, on cache la connexion et on montre la config
-                document.getElementById("auth-panel").classList.add("hidden");
-                document.getElementById("step-config").classList.remove("hidden");
+            if (localStorage.getItem("ecofrigo_token")) {
+                cacher("auth-panel");
+                montrer("step-config");
             }
         };
 
-        // Fonction pour Créer un compte OU se Connecter
+        // Crée un compte (action = register) ou connecte l'utilisateur (action = login)
         async function authentifier(action) {
             const email = document.getElementById("email").value;
             const password = document.getElementById("password").value;
@@ -270,14 +277,13 @@
 
                 if (data.status === "success") {
                     if (action === "login") {
-                        // Si connexion réussie, on sauvegarde le jeton JWT dans le navigateur !
+                        // Connexion réussie : on garde le jeton dans le navigateur
                         localStorage.setItem("ecofrigo_token", data.token);
                         errorDiv.innerText = "";
-                        document.getElementById("auth-panel").classList.add("hidden");
-                        document.getElementById("step-config").classList.remove("hidden");
+                        cacher("auth-panel");
+                        montrer("step-config");
                         donnerLeFocus("titre-appli");
                     } else {
-                        errorDiv.className = "msg-ok";
                         errorDiv.innerText = "Compte créé ! Vous pouvez vous connecter.";
                     }
                 } else {
@@ -290,16 +296,16 @@
             }
         }
 
-        // Fonction pour détruire le jeton
+        // Déconnecte l'utilisateur et revient à l'écran de connexion
         function seDeconnecter() {
-            localStorage.removeItem("ecofrigo_token"); // On détruit le badge
-            document.getElementById("step-config").classList.add("hidden");
-            document.getElementById("step-menus").classList.add("hidden");
-            document.getElementById("loader").classList.add("hidden");
-            document.getElementById("gen-error").classList.add("hidden");
-            document.getElementById("recipe-modal").classList.add("hidden");
-            document.getElementById("main-container").classList.remove("hidden");
-            document.getElementById("auth-panel").classList.remove("hidden");
+            localStorage.removeItem("ecofrigo_token"); // on supprime le jeton
+            cacher("step-config");
+            cacher("step-menus");
+            cacher("loader");
+            cacher("gen-error");
+            cacher("recipe-modal");
+            montrer("main-container");
+            montrer("auth-panel");
             document.getElementById("email").value = "";
             document.getElementById("password").value = "";
             document.getElementById("auth-error").innerText = "";
@@ -327,18 +333,21 @@
         }
 
         // -----------------------------------------
-        // FONCTIONNEMENT STANDARD DE L'APPLICATION
+        // CRITÈRES ET MENUS
         // -----------------------------------------
 
+        // Boutons + et − : change le nombre d'adultes ou d'enfants
         function updateCounter(id, delta) {
             const input = document.getElementById(id);
             const display = document.getElementById(id + '-val');
             let val = parseInt(input.value) + delta;
+            // Au moins 1 adulte, et jamais moins de 0 enfant
             if (id === 'adults' && val < 1) val = 1;
             if (id === 'children' && val < 0) val = 0;
             input.value = val; display.innerText = val;
         }
 
+        // Cherche les magasins de la ville et remplit la liste
         async function loadStores() {
             const city = document.getElementById('city').value.trim();
             const select = document.getElementById('store-select');
@@ -356,6 +365,7 @@
                 if (!data) return; // session expirée : l'utilisateur a été déconnecté
                 select.innerHTML = "<option value=''>-- Choisissez l'enseigne --</option>";
                 if (data.status === "success" && data.stores.length > 0) {
+                    // Une ligne dans la liste pour chaque magasin
                     data.stores.forEach(s => {
                         const opt = document.createElement('option');
                         opt.value = JSON.stringify(s); opt.textContent = `${s.nom} (${s.adresse})`;
@@ -374,18 +384,18 @@
 
         // Affiche le message d'échec avec le bouton « Réessayer »
         function afficherEchec(message) {
-            document.getElementById('loader').classList.add('hidden');
+            cacher('loader');
             document.getElementById('gen-error-text').innerText = message;
-            document.getElementById('gen-error').classList.remove('hidden');
+            montrer('gen-error');
             donnerLeFocus('gen-error');
         }
 
         // Bouton « Modifier mes critères » : on revient au formulaire, qui garde ses valeurs
         function retourCriteres() {
-            document.getElementById('step-menus').classList.add('hidden');
-            document.getElementById('loader').classList.add('hidden');
-            document.getElementById('main-container').classList.remove('hidden');
-            document.getElementById('step-config').classList.remove('hidden');
+            cacher('step-menus');
+            cacher('loader');
+            montrer('main-container');
+            montrer('step-config');
             donnerLeFocus('titre-appli');
         }
 
@@ -398,14 +408,21 @@
                 configError.innerText = "Sélectionnez un magasin.";
                 return;
             }
+            // Même règle que dans l'API : 1 € minimum par personne
+            if (Number(document.getElementById('budget').value) < 1) {
+                configError.innerText = "Le budget doit être d'au moins 1 € par personne.";
+                return;
+            }
 
-            document.getElementById('step-menus').classList.add('hidden');
-            document.getElementById('main-container').classList.remove('hidden');
-            document.getElementById('step-config').classList.add('hidden');
-            document.getElementById('gen-error').classList.add('hidden');
-            document.getElementById('loader').classList.remove('hidden');
+            // On affiche l'écran de chargement
+            cacher('step-menus');
+            montrer('main-container');
+            cacher('step-config');
+            cacher('gen-error');
+            montrer('loader');
 
             try {
+                // On envoie les critères à l'API et on attend les menus
                 const data = await appelerApi('/api/generate-menus', {
                     store_name: JSON.parse(rawValue).nom,
                     budget: document.getElementById('budget').value,
@@ -416,11 +433,12 @@
                 if (!data) return; // session expirée : l'utilisateur a été déconnecté
 
                 if (data.status === "success") {
+                    // Les menus sont prêts : on les affiche
                     currentMenusData = data.menus;
                     renderFridgeInterior();
-                    document.getElementById('loader').classList.add('hidden');
-                    document.getElementById('main-container').classList.add('hidden');
-                    document.getElementById('step-menus').classList.remove('hidden');
+                    cacher('loader');
+                    cacher('main-container');
+                    montrer('step-menus');
                     donnerLeFocus('menu-title');
                     // Menu de secours : on prévient que les prix ne sont peut-être plus justes
                     document.getElementById('menu-avertissement').innerText = data.secours
@@ -434,8 +452,8 @@
             }
         }
 
-        // Construit les « étagères » avec des éléments créés un par un (textContent) :
-        // le texte venant de l'IA n'est jamais interprété comme du HTML.
+        // Crée un élément de la page avec son texte.
+        // textContent : le texte de l'IA est affiché tel quel, il ne peut pas agir sur la page.
         function creer(balise, classe, texte) {
             const element = document.createElement(balise);
             if (classe) element.className = classe;
@@ -443,6 +461,7 @@
             return element;
         }
 
+        // Affiche les menus : 3 jours par étagère, 2 choix par jour
         function renderFridgeInterior() {
             const container = document.getElementById('fridge-shelves-container');
             container.innerHTML = "";
@@ -455,6 +474,7 @@
                     const boite = creer('div', 'day-box');
                     boite.appendChild(creer('h2', 'day-title', day));
 
+                    // Un bloc par plat : le nom, le prix et le bouton de la recette
                     currentMenusData[day].forEach((opt, index) => {
                         const choix = creer('div', 'meal-option');
                         choix.appendChild(creer('span', 'meal-badge', `Choix ${index + 1}`));
@@ -479,10 +499,11 @@
         // FENÊTRE DE RECETTE
         // -----------------------------------------
 
+        // Ferme la fenêtre de recette
         function closeModal() {
-            document.getElementById('recipe-modal').classList.add('hidden');
-            // On rend le focus au bouton qui avait ouvert la fenêtre
-            if (boutonOrigine) boutonOrigine.focus();
+            cacher('recipe-modal');
+            // On revient sur le bouton qui avait ouvert la fenêtre
+            boutonOrigine.focus();
         }
 
         // Clavier : Échap ferme la fenêtre ; Tab reste dans la fenêtre.
@@ -494,17 +515,19 @@
             if (e.key === 'Tab') { e.preventDefault(); document.getElementById('btn-close').focus(); }
         });
 
+        // Ouvre la fenêtre et demande la recette du plat
         async function openRecipe(day, index, bouton) {
             const meal = currentMenusData[day][index];
             boutonOrigine = bouton;
             document.getElementById('modal-title').innerText = meal.nom;
-            document.getElementById('recipe-modal').classList.remove('hidden');
+            montrer('recipe-modal');
             document.getElementById('btn-close').focus();
 
+            // On efface l'ancienne recette
             document.getElementById('modal-ingredients').innerHTML = "";
             document.getElementById('modal-instructions').innerHTML = "";
-            document.getElementById('modal-error').classList.add('hidden');
-            document.getElementById('modal-loader').classList.remove('hidden');
+            cacher('modal-error');
+            montrer('modal-loader');
 
             try {
                 const data = await appelerApi('/api/get-recipe', {
@@ -514,15 +537,16 @@
                     children: document.getElementById('children').value
                 });
                 if (!data) return; // session expirée : l'utilisateur a été déconnecté
-                document.getElementById('modal-loader').classList.add('hidden');
+                cacher('modal-loader');
                 if (data.status === "success") {
                     document.getElementById('modal-price-pp').innerText = Number(data.recipe.prix_par_personne).toFixed(2);
 
-                    data.recipe.ingredients.forEach(i => {
-                        const li = document.createElement('li'); li.innerText = i; document.getElementById('modal-ingredients').appendChild(li);
+                    // Une ligne par ingrédient, puis une ligne par étape
+                    data.recipe.ingredients.forEach(ingredient => {
+                        document.getElementById('modal-ingredients').appendChild(creer('li', '', ingredient));
                     });
-                    data.recipe.etapes.forEach(e => {
-                        const li = document.createElement('li'); li.innerText = e; document.getElementById('modal-instructions').appendChild(li);
+                    data.recipe.etapes.forEach(etape => {
+                        document.getElementById('modal-instructions').appendChild(creer('li', '', etape));
                     });
                 } else {
                     afficherErreurRecette("La recette n'a pas pu être chargée. Fermez la fenêtre et réessayez.");
@@ -532,11 +556,11 @@
             }
         }
 
+        // Affiche un message si la recette n'a pas pu être chargée
         function afficherErreurRecette(message) {
-            document.getElementById('modal-loader').classList.add('hidden');
-            const erreur = document.getElementById('modal-error');
-            erreur.innerText = message;
-            erreur.classList.remove('hidden');
+            cacher('modal-loader');
+            document.getElementById('modal-error').innerText = message;
+            montrer('modal-error');
         }
     </script>
 </body>

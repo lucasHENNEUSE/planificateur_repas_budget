@@ -62,7 +62,7 @@ La clé ne doit jamais être écrite dans un fichier suivi par Git, dans un mess
 | Modèle | `gemini-3.8-flash` | Modèle de la gamme « Flash », rapide, avec accès gratuit |
 | Format de réponse | `response_mime_type="application/json"` | Le code lit directement du JSON |
 | Délai maximum | 30 secondes par essai (60 avant le 31 décembre 2026) | Pour ne jamais attendre sans fin |
-| Nouvelles tentatives | Jusqu'à 3 essais, seulement après une erreur 503, avec 3 secondes d'attente | Gemini est parfois surchargé. Pour les autres erreurs, réessayer ne sert à rien. |
+| Nouvelles tentatives | Menus : aucun nouvel essai, le menu de secours prend le relais. Recettes et magasins : jusqu'à 3 essais après une erreur 503, avec 3 secondes d'attente | Gemini est parfois surchargé. Pour les autres erreurs, réessayer ne sert à rien. |
 | Menu de secours | Si Gemini échoue, `generer_menu_secours` compose le menu avec les produits de la base | L'utilisateur reçoit un menu, avec un message sur les prix |
 | Nouveau menu | Le bouton « Générer un nouveau menu » appelle Gemini sans lire le cache | L'utilisateur peut changer de menu avec les mêmes critères |
 | Erreur 429 (quota) | Message : « Limite d'utilisation de Gemini atteinte, réessaie plus tard. » | Connaître la cause de l'échec dans le journal et MLflow |
@@ -112,7 +112,7 @@ Installation sans Docker : créer un environnement virtuel Python 3.12, lancer `
 
 | Test | Commande | Ce qu'il vérifie | Requêtes Gemini consommées |
 |---|---|---|---|
-| Tests automatiques | `python -m pytest` | 58 tests, avec Gemini et la base remplacés par de fausses réponses. En intégration continue, la couverture doit atteindre 80 %. | 0 |
+| Tests automatiques | `python -m pytest` | 59 tests, avec Gemini et la base remplacés par de fausses réponses. En intégration continue, la couverture doit atteindre 80 %. | 0 |
 | Accès au service | Générer une recette depuis l'interface | La clé est acceptée et Gemini répond. | 1 |
 | Évaluation du modèle | `python evaluation.py` | 3 demandes de menu, avec un rapport (menus conformes, temps de réponse) écrit dans `rapport_evaluation.md`. | 3 |
 
@@ -143,7 +143,7 @@ Avec le niveau gratuit, Google indique que des réviseurs humains peuvent lire l
 | Sujet | Constat | Réponse |
 |---|---|---|
 | Quota | 20 requêtes par jour observées pour `gemini-3.8-flash` (message d'erreur 429, à confirmer sur la page officielle) | Message clair, cache MongoDB, évaluation lancée à la main |
-| Surcharge | Erreurs 503 fréquentes les 20 et 21 novembre. Du 20 au 31 décembre, 10 générations sur 12 ont échoué. Le 2 janvier, une panne a duré 61 secondes malgré le délai de 30 secondes, car plusieurs essais se sont suivis | Menu de secours composé sans Gemini (incident 002). L'attente reste à réduire |
+| Surcharge | Erreurs 503 fréquentes les 20 et 21 novembre. Du 20 au 31 décembre, 10 générations sur 12 ont échoué. Le 2 janvier, une panne a duré 61 secondes malgré le délai de 30 secondes, car plusieurs essais se sont suivis | Menu de secours composé sans Gemini (incident 002). Un seul essai pour les menus depuis cette panne |
 | Blocage de la livraison | Une évaluation sans délai maximum a tourné plus de 13 minutes | Délai maximum pour chaque appel à Gemini et limite de 10 minutes pour le travail GitHub |
 | Clé API | Une clé a failli être publiée dans `cd.yml` | La protection GitHub a bloqué l'envoi ; la clé est lue dans les secrets |
 | Données inventées | Ma première approche, un agent d'IA avec de petits modèles Gemma lancés en local avec Ollama (`gemma3:4b`, `gemma2.1:2b`), inventait des données malgré les restrictions du prompt | Mon code fournit à Gemini les produits réels de la base et contrôle chaque menu (`verifier_menu`) : un produit absent de la liste ou un plat au-dessus du budget est refusé |

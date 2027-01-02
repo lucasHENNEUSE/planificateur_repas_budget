@@ -113,7 +113,7 @@ def test_magasins_depuis_le_cache(base, ia):
     ia.assert_not_called()
 
 
-@patch("api.api_routes.obtenir_magasins_depuis_llm", return_value=None)
+@patch("api.api_routes.obtenir_magasins_depuis_llm", return_value=[])
 @patch("api.api_routes.menus_collection")
 def test_magasins_solution_de_secours(base, ia):
     # Gemini ne répond pas : on propose quand même Leclerc et Carrefour
@@ -171,7 +171,16 @@ def test_generation_charge_le_catalogue(produits, charger, rag, alerte, mlflow):
 def test_nouveau_menu_transmis_au_moteur(produits, rag, mlflow, alerte):
     # Bouton « Générer un nouveau menu » : la route transmet la demande au moteur
     client.post("/api/generate-menus", headers=entetes(), json={**DEMANDE_MENUS, "nouveau": True})
-    rag.assert_called_once_with("Carrefour", "20.0", 2, True)
+    rag.assert_called_once_with("Carrefour", 20.0, 2, True)
+
+
+@patch("api.api_routes.generer_menu_rag")
+def test_criteres_invalides_refuses(rag):
+    # Budget sous 1 €, aucun adulte ou enfants négatifs : erreur 422 et aucun menu généré
+    for erreur in ({"budget": 0.5}, {"budget": -4}, {"adults": 0}, {"children": -1}):
+        reponse = client.post("/api/generate-menus", headers=entetes(), json={**DEMANDE_MENUS, **erreur})
+        assert reponse.status_code == 422
+    rag.assert_not_called()
 
 
 # ---------- Recettes ----------
@@ -226,7 +235,8 @@ def test_page_d_accueil_informe_que_c_est_une_ia():
     assert "intelligence artificielle" in reponse.text
 
 
-def test_modification_recette():
-    # Route actuellement simplifiée : elle renvoie la recette marquée « Modifié »
-    reponse = client.post("/api/modify-recipe", headers=entetes(), json={**DEMANDE_RECETTE, "feedback": "sans sel"})
-    assert reponse.json()["recipe"]["nom"] == "Poulet riz (Modifié)"
+def test_page_une_seule_balise_main():
+    # Accessibilité : le contenu principal est dans une balise <main> ouverte et fermée une seule fois
+    page = client.get("/").text
+    assert page.count("<main>") == 1
+    assert page.count("</main>") == 1

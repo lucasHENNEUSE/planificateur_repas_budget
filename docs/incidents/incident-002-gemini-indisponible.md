@@ -63,7 +63,7 @@ Résultat avec l'ancienne version : message d'échec et aucun menu.
 - Une recette absente du cache a toujours besoin de Gemini.
 - Aucun menu n'est possible si aucun produit du magasin ne respecte le budget.
 - Les prix sont simulés par le code dans tous les cas, car Open Food Facts n'en fournit pas.
-- En cas d'erreur 503, les 3 essais peuvent dépasser 30 secondes au total.
+- Le 2 janvier, l'attente a duré 61 secondes à cause de 3 essais de suite. Les menus n'ont plus qu'un seul essai, avec un délai de 30 secondes.
 - Avec un délai plus court, une réponse lente mais correcte est perdue : une réussite du 20 décembre avait pris 59 secondes.
 
 ## 8. Ce que j'en retiens
