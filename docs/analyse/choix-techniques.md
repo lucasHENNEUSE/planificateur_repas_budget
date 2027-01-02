@@ -41,9 +41,9 @@ Chaque choix part de ces contraintes :
 ### Intelligence artificielle : API Gemini (Google)
 
 - **Besoin** : composer des menus, rédiger des recettes, retrouver les magasins d'une ville.
-- **Pourquoi** : l'offre gratuite suffit pour le projet. Gemini peut répondre directement en JSON, ce qui évite de « lire » du texte libre. Un modèle léger (« flash-lite ») est assez rapide pour l'usage.
+- **Pourquoi** : l'offre gratuite suffit pour le projet. Gemini peut répondre directement en JSON, ce qui évite de « lire » du texte libre. Le modèle utilisé est `gemini-3.8-flash`, comparé à d'autres services dans `docs/ia/benchmark-services-ia.md`.
 - **Écarté** : des modèles payants ou hébergés soi-même (coût ou matériel nécessaire).
-- **Limite** : quota gratuit limité, service parfois surchargé (erreur 503), réponses parfois fausses. C'est pourquoi le code réessaie, contrôle chaque menu et affiche un message clair en cas d'échec (cartes #26 et #27).
+- **Limite** : quota gratuit limité, service parfois surchargé (erreur 503), réponses parfois fausses. C'est pourquoi le code contrôle chaque menu et compose un menu de secours si Gemini échoue (incident 002).
 
 ### Principe RAG : l'IA compose, le code contrôle
 
@@ -71,14 +71,14 @@ Chaque choix part de ces contraintes :
 - **Besoin** : savoir si l'IA répond, en combien de temps, et repérer les échecs.
 - **Pourquoi** : MLflow enregistre durée et réussite de chaque génération, sans serveur à installer (fichier local). Le journal `logs/api_eco_frigo.log` garde les alertes.
 - **Écarté** : outils de supervision complets (trop lourds pour un projet local).
-- **Limite** : suivi limité à la machine du développeur (carte #18 pour le tableau de bord et les alertes).
+- **Limite** : suivi limité à la machine du développeur. L'alerte est écrite dans le journal, elle n'est pas envoyée par e-mail.
 
 ### Tests et intégration continue : Pytest et GitHub Actions
 
 - **Besoin** : vérifier que le code fonctionne après chaque changement.
 - **Pourquoi** : Pytest est simple à lire et permet de remplacer Gemini et la base par de fausses réponses, donc des tests rapides et gratuits. GitHub Actions lance les tests à chaque pull request, directement dans le dépôt.
 - **Écarté** : tests manuels uniquement (trop longs, trop d'oublis).
-- **Limite** : les tests ne couvrent pas encore toutes les routes (cartes #15 et #16).
+- **Limite** : Gemini est remplacé par de fausses réponses, donc les tests ne mesurent pas sa qualité réelle. C'est le rôle de `evaluation.py`.
 
 ### Organisation : Git, GitHub, Scrum allégé
 
@@ -86,9 +86,12 @@ Chaque choix part de ces contraintes :
 - **Pourquoi** : une branche et une pull request par carte, avec le numéro de la carte dans le message. Le tableau GitHub Projects montre l'avancement sprint par sprint.
 - **Limite** : projet à une seule personne, donc pas de relecture croisée de code.
 
-### À venir : Docker
+### Lancement : Docker et Docker Compose
 
 - **Besoin** : lancer l'application de la même façon sur n'importe quelle machine.
+- **Pourquoi** : une seule commande démarre l'application et MongoDB, chacun dans son conteneur. La même recette (`Dockerfile`) sert à publier l'image automatiquement.
+- **Écarté** : une installation à la main sur chaque machine (longue, avec un risque d'oubli), un hébergement en ligne (pas de budget).
+- **Limite** : les mesures MLflow et le journal du conteneur sont perdus quand il est recréé.
 
 
 ## 3. Résumé
@@ -104,3 +107,4 @@ Chaque choix part de ces contraintes :
 | Sécurité | JWT + bcrypt | Standard, pas de mot de passe stocké en clair |
 | Suivi | Logs + MLflow | Léger, local |
 | Tests | Pytest + GitHub Actions | Rapide, automatique |
+| Lancement et livraison | Docker + GitHub Actions | Même environnement partout |

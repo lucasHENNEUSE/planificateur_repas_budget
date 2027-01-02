@@ -4,7 +4,7 @@ On vérifie que le code contrôle bien la réponse de l'IA : produits réels, bu
 """
 import pytest
 from unittest.mock import patch
-from IA.rag_service import verifier_menu, generer_menu_rag, JOURS
+from IA.rag_service import verifier_menu, generer_menu_rag, generer_menu_secours, JOURS
 
 PRODUITS = [
     {"nom": "Filet de poulet", "prix": 2.0},
@@ -88,4 +88,27 @@ def test_menu_repris_du_cache(mock_gemini, mock_coll):
     mock_coll.find_one.return_value = {"menus": {"Lundi": []}}
     menu, essais = generer_menu_rag("E.Leclerc", "4.0", 3)
     assert essais == 0
+    mock_gemini.assert_not_called()
+
+
+@patch("IA.rag_service.get_store_products", return_value=PRODUITS)
+@patch("IA.rag_service.menus_collection")
+@patch("IA.rag_service.appeler_gemini_json")
+def test_nouveau_menu_sans_le_cache(mock_gemini, mock_coll, mock_produits):
+    # Un menu est en cache, mais l'utilisateur en veut un autre : Gemini est appelé
+    mock_coll.find_one.return_value = {"menus": {"Lundi": []}}
+    mock_gemini.return_value = reponse_ia(["Filet de poulet", "Riz"])
+    menu, essais = generer_menu_rag("E.Leclerc", "4.0", 3, nouveau=True)
+    assert essais == 1
+    assert len(menu) == 7
+
+
+@patch("IA.rag_service.get_store_products", return_value=PRODUITS)
+@patch("IA.rag_service.appeler_gemini_json")
+def test_menu_de_secours_sans_gemini(mock_gemini, mock_produits):
+    # 7 jours, 2 plats par jour, dans le budget, et Gemini n'est pas appelé
+    menu = generer_menu_secours("E.Leclerc", "4.0")
+    assert list(menu) == JOURS
+    assert all(len(plats) == 2 for plats in menu.values())
+    assert menu["Lundi"][0]["prix_par_personne"] == 3.0
     mock_gemini.assert_not_called()

@@ -72,6 +72,8 @@
         .meal-badge { font-size: 0.75rem; font-weight: 700; background: #e0f2fe; color: var(--blue); padding: 4px 10px; border-radius: 20px; display: inline-block; margin-bottom: 10px; }
         .meal-name { font-size: 1rem; font-weight: 600; color: #1e293b; margin-bottom: 10px; line-height: 1.4;}
         .meal-price { font-size: 0.95rem; font-weight: 700; color: var(--primary); margin-bottom: 15px; }
+        .menu-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 15px; margin: 20px 0 30px; }
+        .menu-actions .btn-outline { width: auto; background: white; }
         .list-info { text-align: center; color: #334155; margin: 10px 0 0 0; }
 
         /* Fenêtre de recette */
@@ -188,6 +190,13 @@
     <div id="step-menus" class="container hidden" style="max-width: 1050px; background: transparent; border: none; box-shadow: none;">
         <div class="fridge-interior">
             <h1 class="fridge-title" id="menu-title" tabindex="-1">Votre frigo : menus de la semaine</h1>
+            <!-- Rempli seulement si le menu est composé sans Gemini (lu par les lecteurs d'écran) -->
+            <p id="menu-avertissement" role="alert" class="msg-error"></p>
+            <!-- Revenir aux critères, ou demander un autre menu avec les mêmes critères -->
+            <div class="menu-actions">
+                <button class="btn-outline" onclick="retourCriteres()">Modifier mes critères</button>
+                <button class="btn-outline" onclick="generateMenus(true)">Générer un nouveau menu</button>
+            </div>
             <div id="fridge-shelves-container"></div>
             <!-- Cette fonction n'existe pas encore (US9) : bouton désactivé et expliqué -->
             <div style="text-align: center;">
@@ -371,7 +380,17 @@
             donnerLeFocus('gen-error');
         }
 
-        async function generateMenus() {
+        // Bouton « Modifier mes critères » : on revient au formulaire, qui garde ses valeurs
+        function retourCriteres() {
+            document.getElementById('step-menus').classList.add('hidden');
+            document.getElementById('loader').classList.add('hidden');
+            document.getElementById('main-container').classList.remove('hidden');
+            document.getElementById('step-config').classList.remove('hidden');
+            donnerLeFocus('titre-appli');
+        }
+
+        // nouveau = true : on demande un autre menu, sans reprendre celui du cache
+        async function generateMenus(nouveau = false) {
             const rawValue = document.getElementById('store-select').value;
             const configError = document.getElementById('config-error');
             configError.innerText = "";
@@ -380,6 +399,8 @@
                 return;
             }
 
+            document.getElementById('step-menus').classList.add('hidden');
+            document.getElementById('main-container').classList.remove('hidden');
             document.getElementById('step-config').classList.add('hidden');
             document.getElementById('gen-error').classList.add('hidden');
             document.getElementById('loader').classList.remove('hidden');
@@ -389,7 +410,8 @@
                     store_name: JSON.parse(rawValue).nom,
                     budget: document.getElementById('budget').value,
                     adults: document.getElementById('adults').value,
-                    children: document.getElementById('children').value
+                    children: document.getElementById('children').value,
+                    nouveau: nouveau
                 });
                 if (!data) return; // session expirée : l'utilisateur a été déconnecté
 
@@ -400,6 +422,10 @@
                     document.getElementById('main-container').classList.add('hidden');
                     document.getElementById('step-menus').classList.remove('hidden');
                     donnerLeFocus('menu-title');
+                    // Menu de secours : on prévient que les prix ne sont peut-être plus justes
+                    document.getElementById('menu-avertissement').innerText = data.secours
+                        ? "Gemini est indisponible : ces menus sont composés avec les produits déjà enregistrés. Les prix ne sont peut-être pas à jour."
+                        : "";
                 } else {
                     afficherEchec("La génération des menus a échoué. Rien n'est perdu : réessayez dans quelques instants.");
                 }

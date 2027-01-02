@@ -116,17 +116,18 @@ def verifier_menu(menu_ia, catalogue, budget_max):
     return menu, problemes
 
 
-def generer_menu_rag(store_name, budget, total_people):
+def generer_menu_rag(store_name, budget, total_people, nouveau=False):
     """
     Retourne (menu de la semaine, nombre d'essais) : 1 = menu juste du premier coup,
     2 = l'IA a dû corriger, 0 = menu repris du cache. Lève une erreur si l'IA échoue.
+    nouveau=True : l'utilisateur veut un autre menu, donc on ne lit pas le cache.
     """
     budget_max = float(budget)
     cle = f"menu_v2_{store_name.lower().replace(' ', '_')}_b{budget}_p{total_people}"
 
     # Cache : si ce menu existe déjà, on n'appelle pas l'IA (économie de quota)
     en_cache = menus_collection.find_one({"type": "menu_cache", "key": cle})
-    if en_cache:
+    if en_cache and not nouveau:
         return en_cache["menus"], 0
 
     plats, accompagnements = recuperer_produits(store_name, budget_max)
@@ -150,3 +151,29 @@ def generer_menu_rag(store_name, budget, total_people):
         remarques = "Ta réponse précédente contenait des erreurs, corrige-les :\n- " + "\n- ".join(problemes)
 
     raise ValueError("Menu refusé après correction : " + " ; ".join(problemes[:3]))
+
+
+def generer_menu_secours(store_name, budget):
+    """
+    Compose le menu de la semaine sans Gemini, avec les produits déjà en base.
+    Un plat = 1 plat principal + 1 accompagnement. Retourne {jour: [plat 1, plat 2]}.
+    """
+    # Les produits sont déjà filtrés sur le budget et mélangés au hasard
+    plats, accompagnements = recuperer_produits(store_name, float(budget))
+
+    menu = {}
+    numero = 0
+    for jour in JOURS:
+        menu[jour] = []
+        for option in (1, 2):
+            # Le modulo (%) fait revenir au début de la liste s'il y a moins de 14 produits
+            plat = plats[numero % len(plats)]
+            accompagnement = accompagnements[numero % len(accompagnements)]
+            menu[jour].append({
+                "option": option,
+                "nom": f"{plat['nom']} et {accompagnement['nom']}",
+                "prix_par_personne": round(plat["prix"] + accompagnement["prix"], 2),
+                "ingredients": [plat["nom"], accompagnement["nom"]]
+            })
+            numero += 1
+    return menu

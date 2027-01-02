@@ -130,13 +130,26 @@ DEMANDE_MENUS = {"store_name": "Carrefour", "budget": 20, "adults": 2, "children
 
 @patch("api.api_routes.enregistrer_alerte_securite")
 @patch("api.api_routes.monitorer_ia_mlflow")
+@patch("api.api_routes.generer_menu_secours", side_effect=ValueError("Pas assez de produits"))
 @patch("api.api_routes.generer_menu_rag", side_effect=RuntimeError("Gemini n'a pas répondu"))
 @patch("api.api_routes.count_products", return_value=100)
-def test_generation_echec(produits, rag, mlflow, alerte):
-    # Le moteur échoue : message d'erreur, échec suivi dans MLflow, alerte écrite dans le journal
+def test_generation_echec(produits, rag, menu_secours, mlflow, alerte):
+    # Gemini et le secours échouent : message d'erreur, échec suivi dans MLflow, alerte écrite dans le journal
     reponse = client.post("/api/generate-menus", headers=entetes(), json=DEMANDE_MENUS)
     assert reponse.json()["status"] == "error"
     assert "Gemini n'a pas répondu" in reponse.json()["message"]
+    assert mlflow.call_args.kwargs["succes"] is False
+
+
+@patch("api.api_routes.enregistrer_alerte_securite")
+@patch("api.api_routes.monitorer_ia_mlflow")
+@patch("api.api_routes.generer_menu_secours", return_value={"Lundi": []})
+@patch("api.api_routes.generer_menu_rag", side_effect=RuntimeError("Gemini n'a pas répondu"))
+@patch("api.api_routes.count_products", return_value=100)
+def test_generation_secours(produits, rag, menu_secours, mlflow, alerte):
+    # Gemini échoue : l'utilisateur reçoit le menu de secours, et MLflow garde l'échec de Gemini
+    reponse = client.post("/api/generate-menus", headers=entetes(), json=DEMANDE_MENUS)
+    assert reponse.json() == {"status": "success", "menus": {"Lundi": []}, "secours": True}
     assert mlflow.call_args.kwargs["succes"] is False
 
 
@@ -149,6 +162,16 @@ def test_generation_charge_le_catalogue(produits, charger, rag, alerte, mlflow):
     # Moins de 50 produits en base : on charge le catalogue avant de générer
     client.post("/api/generate-menus", headers=entetes(), json=DEMANDE_MENUS)
     charger.assert_called_once()
+
+
+@patch("api.api_routes.enregistrer_alerte_securite")
+@patch("api.api_routes.monitorer_ia_mlflow")
+@patch("api.api_routes.generer_menu_rag", return_value=({"Lundi": []}, 1))
+@patch("api.api_routes.count_products", return_value=100)
+def test_nouveau_menu_transmis_au_moteur(produits, rag, mlflow, alerte):
+    # Bouton « Générer un nouveau menu » : la route transmet la demande au moteur
+    client.post("/api/generate-menus", headers=entetes(), json={**DEMANDE_MENUS, "nouveau": True})
+    rag.assert_called_once_with("Carrefour", "20.0", 2, True)
 
 
 # ---------- Recettes ----------
