@@ -116,6 +116,15 @@ mlflow ui --backend-store-uri sqlite:///mlflow.db
 
 Puis ouvrir http://127.0.0.1:5000 et choisir « Eco-Frigo-RAG ».
 
+## Éco-conception
+
+L'application évite les calculs et les échanges inutiles :
+
+- **Moins d'appels à l'IA :** les menus, recettes et magasins déjà demandés sont gardés dans la base et réutilisés.
+- **Moins de téléchargements :** les produits d'Open Food Facts sont enregistrés, puis réutilisés pour les menus suivants.
+- **Une page légère :** l'interface est une seule page, sans framework.
+- **Une évaluation à la demande :** la qualité de Gemini est vérifiée seulement quand on la lance à la main.
+
 ## À savoir
 
 - Les prix sont **estimés** par le code, car l'application ne récupère pas de prix réels sur Open Food Facts.
@@ -125,6 +134,7 @@ Puis ouvrir http://127.0.0.1:5000 et choisir « Eco-Frigo-RAG ».
 
 ## En savoir plus
 
+- [Architecture et flux de données (PDF)](docs/analyse/schemas/Architecture.pdf)
 - [Choix techniques](docs/analyse/choix-techniques.md)
 - [Fonctionnalités détaillées](docs/analyse/user-stories.md)
 - [Documentation de Gemini](docs/ia/documentation-gemini.md)
